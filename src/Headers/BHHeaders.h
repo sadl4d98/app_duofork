@@ -57,8 +57,10 @@
 @property (nonatomic) BOOL detailVisible;
 @property (nonatomic) BOOL appeared;
 @property (nonatomic, strong) UIViewPropertyAnimator* columnAnimator;
+@property (nonatomic, strong) CADisplayLink* edgeLink;
 - (instancetype)initWithContent:(UIViewController*)content detail:(UINavigationController*)detail;
 - (BOOL)hasRoomForDetail;
+- (CGFloat)columnsEndForWidth:(CGFloat)width leftWidth:(CGFloat*)leftWidth;
 - (void)finishColumnAnimation;
 - (void)setDetailVisible:(BOOL)visible animated:(BOOL)animated completion:(void (^)(void))completion;
 @end
@@ -71,8 +73,7 @@
 @property (nonatomic, weak) UIViewController* primaryScreen;
 @property (nonatomic, weak) UIViewController* conversation;
 @property (nonatomic, strong) UIViewController* emptyController;
-@property (nonatomic, copy) NSArray<UIBarButtonItem*>* originalLeftItems;
-@property (nonatomic, strong) UIBarButtonItem* closeItem;
+@property (nonatomic) BOOL swiping;
 @property (nonatomic) BOOL active;
 @property (nonatomic) BOOL collapsed;
 @property (nonatomic) BOOL updating;
@@ -81,6 +82,7 @@
 @property (nonatomic) BOOL nativeColumnTransitioning;
 - (BOOL)showConversation:(UIViewController*)controller
              fromPrimary:(UINavigationController*)primary;
+- (void)setUpDetailColumn;
 - (void)scheduleUpdate;
 - (void)discardHiddenDetail;
 @end
