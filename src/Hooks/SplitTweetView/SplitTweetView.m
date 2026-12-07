@@ -183,6 +183,7 @@ static BOOL BHTNavigationShowsManagedPost(UINavigationController* navigation) {
 
 static NSHashTable<UIView*>* BHTHiddenBackButtons(void);
 static NSHashTable<UIView*>* BHTMovedStripButtons(void);
+static UIView* BHTButtonCircle(UIView* button);
 
 // X pads its post table by hand (no automatic insets) and re-pads it as the
 // post loads (78, later 122) to clear the header the tweak hides. Cap the top
