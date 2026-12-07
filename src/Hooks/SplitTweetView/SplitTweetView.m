@@ -182,6 +182,7 @@ static BOOL BHTNavigationShowsManagedPost(UINavigationController* navigation) {
 }
 
 static NSHashTable<UIView*>* BHTHiddenBackButtons(void);
+static NSHashTable<UIView*>* BHTMovedStripButtons(void);
 
 // X pads its post table by hand (no automatic insets) and re-pads it as the
 // post loads (78, later 122) to clear the header the tweak hides. Cap the top
@@ -341,6 +342,9 @@ void BHTConversationWillDisappear(UIViewController* conversation, BOOL animated)
         for (UIView* button in BHTHiddenBackButtons().allObjects)
             button.hidden = NO;
         [BHTHiddenBackButtons() removeAllObjects];
+        for (UIView* button in BHTMovedStripButtons().allObjects)
+            button.transform = CGAffineTransformIdentity;
+        [BHTMovedStripButtons() removeAllObjects];
     };
     id<UIViewControllerTransitionCoordinator> transition = navigation.transitionCoordinator;
     if (transition && [transition animateAlongsideTransition:nil
@@ -371,12 +375,98 @@ static void BHTHideForPost(UIView* view) {
 // is still button-sized), recorded so leaving posts shows it again: X reuses
 // the button on the next screen (e.g. a profile), which showed it empty or not at all.
 UIView* BHTHidePostBackButton(UIView* button) {
+    UIView* view = BHTButtonCircle(button);
+    BHTHideForPost(view);
+    return view;
+}
+
+// X's header buttons the tweak moved up the side strip (see BHTShiftPostStripButtons).
+static NSHashTable<UIView*>* BHTMovedStripButtons(void) {
+    static NSHashTable<UIView*>* buttons;
+    if (!buttons) buttons = [NSHashTable weakObjectsHashTable];
+    return buttons;
+}
+
+// A button with its glass circle: the largest ancestor that is still button-sized.
+static UIView* BHTButtonCircle(UIView* button) {
     UIView* view = button;
     while (view.superview && CGRectGetWidth(view.superview.bounds) <= 80.0 &&
            CGRectGetHeight(view.superview.bounds) <= 80.0)
         view = view.superview;
-    BHTHideForPost(view);
     return view;
+}
+
+// Where `view` sits in the window, without the shift the tweak gave it.
+static CGRect BHTUnshiftedWindowRect(UIView* view) {
+    CGRect rect = [view convertRect:view.bounds toView:nil];
+    return CGRectOffset(rect, 0, -view.transform.ty);
+}
+
+// The side strip beside the status bar (iPhone Duo), outside the content's safe area.
+static BOOL BHTInSideStrip(CGRect rect, UIWindow* window) {
+    CGFloat mid = CGRectGetMidX(rect);
+    return mid < window.safeAreaInsets.left || mid > CGRectGetWidth(window.bounds) - window.safeAreaInsets.right;
+}
+
+static void BHTCollectStripButtons(UIView* view, UIWindow* window, CGRect slot, NSMutableSet<UIView*>* found) {
+    for (UIView* subview in view.subviews) {
+        if (subview.hidden || [subview isKindOfClass:UIScrollView.class]) continue; // content, not chrome
+        if ([subview isKindOfClass:UIControl.class]) {
+            UIView* circle = BHTButtonCircle(subview);
+            CGRect rect = BHTUnshiftedWindowRect(circle);
+            if (!circle.hidden && BHTInSideStrip(rect, window) &&
+                fabs(CGRectGetMidX(rect) - CGRectGetMidX(slot)) < CGRectGetWidth(slot) &&
+                CGRectGetMinY(rect) > CGRectGetMinY(slot) + 1.0) {
+                [found addObject:circle];
+            }
+            continue;
+        }
+        BHTCollectStripButtons(subview, window, slot, found);
+    }
+}
+
+// With the vertical tab rail, X puts a post's header buttons in the side strip:
+// back on top, Grok under it. Back is hidden on managed posts, so the buttons
+// under it move up into its place (the shift is undone when leaving posts).
+static void BHTShiftPostStripButtons(UINavigationController* navigation) {
+    UIWindow* window = navigation.viewIfLoaded.window;
+    if (!window || !BHTNavigationShowsManagedPost(navigation)) return;
+    CGRect slot = CGRectNull;
+    for (UIView* hidden in BHTHiddenBackButtons().allObjects) {
+        if (hidden.window != window || CGRectGetWidth(hidden.bounds) > 80.0 || CGRectGetHeight(hidden.bounds) > 80.0)
+            continue;
+        CGRect rect = [hidden convertRect:hidden.bounds toView:nil];
+        if (BHTInSideStrip(rect, window)) {
+            slot = rect;
+            break;
+        }
+    }
+    if (CGRectIsNull(slot)) return;
+    NSMutableSet<UIView*>* below = [NSMutableSet new];
+    BHTCollectStripButtons(navigation.view, window, slot, below);
+    CGFloat top = CGFLOAT_MAX;
+    for (UIView* circle in below)
+        top = MIN(top, CGRectGetMinY(BHTUnshiftedWindowRect(circle)));
+    if (top == CGFLOAT_MAX) return;
+    CGAffineTransform shift = CGAffineTransformMakeTranslation(0, CGRectGetMinY(slot) - top);
+    for (UIView* circle in below) {
+        if (!CGAffineTransformEqualToTransform(circle.transform, shift)) circle.transform = shift;
+        [BHTMovedStripButtons() addObject:circle];
+    }
+}
+
+// An XDSButton laid out in the side strip: if it's a managed post's, keep the
+// strip's buttons moved up into the hidden back button's place.
+void BHTPostStripButtonChanged(UIView* button) {
+    UIWindow* window = button.window;
+    if (!NFBLiquidGlassEnabled() || !window || !BHTInSideStrip([button convertRect:button.bounds toView:nil], window))
+        return;
+    for (UIResponder* responder = button.nextResponder; responder; responder = responder.nextResponder) {
+        if ([responder isKindOfClass:UINavigationController.class]) {
+            BHTShiftPostStripButtons((UINavigationController*)responder);
+            return;
+        }
+    }
 }
 
 static void BHTHideFloatingBackButtons(UIView* view, NSSet<NSString*>* labels) {
@@ -440,6 +530,7 @@ void BHTConversationDidLayout(UIViewController* conversation) {
         labels = [NSSet setWithObjects:@"Back", uikit, nil];
     });
     BHTHideFloatingBackButtons(navigation.view, labels);
+    BHTShiftPostStripButtons(navigation);
 }
 
 // MARK: - Open the right column at the first reply

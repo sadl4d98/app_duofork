@@ -7,6 +7,10 @@
   replica/native rail (`BHTGlassTabRail`, `BHTNativeTabHost`, `native_tab_bar`) was dropped for it; see git
   history before the v7.4.0 rebase if it's ever needed.
 - Split columns run to the screen edge, under the rail. The split sits on the hinge (window centre).
+- With the rail, X puts a post's header buttons in the side strip (back on top, Grok under it). Back is
+  hidden on managed posts, so `BHTShiftPostStripButtons` moves the visible strip buttons below its
+  (still laid out) slot up into it with a transform, undone when leaving posts. Unconfirmed on device:
+  assumes the hidden back circle keeps its frame and Grok is a UIControl in the post's navigation view.
 
 ## Posts (Liquid Glass)
 

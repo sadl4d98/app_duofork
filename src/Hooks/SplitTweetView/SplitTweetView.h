@@ -32,4 +32,5 @@ UIEdgeInsets BHTPostSafeAreaInsets(UIViewController* controller, UIEdgeInsets in
 void BHTReapplySafeAreaInsets(UIViewController* controller);
 BOOL BHTIsPostBackButton(UIView* button);
 UIView* BHTHidePostBackButton(UIView* button);
+void BHTPostStripButtonChanged(UIView* button);
 BOOL BHTIsTopScrollEdge(UIView* treatment);

@@ -929,6 +929,7 @@ static void BHTPlaceColumn(UIView* column, CGRect frame) {
 - (void)layoutSubviews {
     %orig;
     if (BHTIsPostBackButton((UIView*)self)) BHTHidePostBackButton((UIView*)self);
+    else BHTPostStripButtonChanged((UIView*)self);
 }
 
 - (void)setHidden:(BOOL)hidden {
