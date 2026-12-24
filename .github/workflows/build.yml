@@ -52,6 +52,11 @@ on:
         default: false
         required: false
         type: boolean
+      inspect_x:
+        description: "(Dev) Print X's strings matching this regex, then stop without building"
+        default: ""
+        required: false
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -190,6 +195,20 @@ jobs:
         env:
           IPA_URL: ${{ inputs.decrypted_ipa_url }}
           CACHE_HIT: ${{ steps.ipa_cache.outputs.cache-hit }}
+
+      # Dev aid: find X's class names and feature switches without a device.
+      - name: Inspect X
+        if: inputs.inspect_x != '' && steps.x_version.outcome == 'success'
+        run: |
+          APP=main/tmp/Payload/Twitter.app
+          for BIN in "$APP/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")" "$APP"/Frameworks/*.framework/*; do
+            [ -f "$BIN" ] && file "$BIN" | grep -q Mach-O || continue
+            strings -a "$BIN" | grep -E -- "$PATTERN" | sed "s|^|$(basename "$BIN"): |"
+          done | sort -u | head -n 1500
+          echo "::error::Inspection only; nothing was built."
+          exit 1
+        env:
+          PATTERN: ${{ inputs.inspect_x }}
 
       - name: Prepare Image Pack
         if: inputs.resource_pack_url != '' && (inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore')
