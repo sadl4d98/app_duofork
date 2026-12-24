@@ -12,6 +12,13 @@
   (still laid out) slot up into it with a transform, undone when leaving posts. Unconfirmed on device:
   assumes the hidden back circle keeps its frame and Grok is a UIControl in the post's navigation view.
 
+- With the rail, X drops Explore's search field (its `navigationItem.titleView`: `TTSStaticSearchBarView`,
+  or `TwitterSearchV2.SearchBar` with the new search navigation) and offers an icon or ⋯ menu item instead.
+  `SearchPill.x` shows a floating glass bar at the bottom of any screen whose search title view isn't on
+  screen; tapping it calls the field's `handleTap` / `handleFocusTap`. Found with the `inspect_x` input
+  of `Build Tweak` (`class:<regex>` dumps class headers via ipsw; anything else greps X's strings).
+  Unconfirmed on device: whether `handleFocusTap` opens search while the new search bar is off screen.
+
 ## Posts (Liquid Glass)
 
 - X reveals the "Post" bar again when scrolling up a post (and after opening one), so
