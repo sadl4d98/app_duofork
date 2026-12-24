@@ -81,7 +81,7 @@ jobs:
           unzip -q x.ipa 'Payload/*' -d x
           # "class:<regex>" dumps matching Objective-C class headers instead of strings.
           if [[ "$PATTERN" == class:* ]]; then
-            gh release download -R blacktop/ipsw -p '*_linux_x86_64.tar.gz' -O ipsw.tgz
+            gh release download -R blacktop/ipsw -p 'ipsw_*_linux_x86_64.tar.gz' -O ipsw.tgz
             tar -xzf ipsw.tgz ipsw
           fi
           find x/Payload -type f -size +200k | while read -r BIN; do
