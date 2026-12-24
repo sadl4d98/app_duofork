@@ -79,13 +79,23 @@ jobs:
           fi
           wget -q "$IPA_URL" -O x.ipa
           unzip -q x.ipa 'Payload/*' -d x
+          # "class:<regex>" dumps matching Objective-C class headers instead of strings.
+          if [[ "$PATTERN" == class:* ]]; then
+            gh release download -R blacktop/ipsw -p '*_linux_x86_64.tar.gz' -O ipsw.tgz
+            tar -xzf ipsw.tgz ipsw
+          fi
           find x/Payload -type f -size +200k | while read -r BIN; do
             file "$BIN" | grep -q Mach-O || continue
-            strings -a "$BIN" | grep -E -- "$PATTERN" | sed "s|^|$(basename "$BIN"): |"
-          done | sort -u | head -n 2000
+            if [[ "$PATTERN" == class:* ]]; then
+              ./ipsw class-dump "$BIN" --class "${PATTERN#class:}" 2>/dev/null | sed "s|^|$(basename "$BIN"): |"
+            else
+              strings -a "$BIN" | grep -E -- "$PATTERN" | sed "s|^|$(basename "$BIN"): |" | sort -u
+            fi
+          done | head -n 4000
         env:
           IPA_URL: ${{ inputs.decrypted_ipa_url }}
           PATTERN: ${{ inputs.inspect_x }}
+          GH_TOKEN: ${{ github.token }}
 
   build:
     name: Build Tweak
