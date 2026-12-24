@@ -52,6 +52,11 @@ on:
         default: false
         required: false
         type: boolean
+      runner:
+        description: "(Dev) macOS runner label, e.g. macos-15-intel when arm64 runners are busy"
+        default: "macos-latest"
+        required: false
+        type: string
       inspect_x:
         description: "(Dev) Print X's strings matching this regex instead of building (needs the IPA URL)"
         default: ""
@@ -100,7 +105,7 @@ jobs:
   build:
     name: Build Tweak
     if: inputs.inspect_x == ''
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
     permissions:
       contents: write
 
