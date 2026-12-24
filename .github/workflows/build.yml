@@ -53,7 +53,7 @@ on:
         required: false
         type: boolean
       inspect_x:
-        description: "(Dev) Print X's strings matching this regex, then stop without building"
+        description: "(Dev) Print X's strings matching this regex instead of building (needs the IPA URL)"
         default: ""
         required: false
         type: string
@@ -63,8 +63,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Dev aid: find X's class names and feature switches without a device or a Mac.
+  inspect:
+    name: Inspect X
+    if: inputs.inspect_x != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print matching strings
+        run: |
+          if [[ "$IPA_URL" =~ icloud\.com/iclouddrive/([A-Za-z0-9_-]+) ]]; then
+            IPA_URL=$(curl -s -X POST -H 'Content-Type: application/json' \
+              --data "{\"shortGUIDs\":[{\"value\":\"${BASH_REMATCH[1]}\"}]}" \
+              https://ckdatabasews.icloud.com/database/1/com.apple.cloudkit/production/public/records/resolve |
+              python3 -c 'import json, sys; print(json.load(sys.stdin)["results"][0]["rootRecord"]["fields"]["fileContent"]["value"]["downloadURL"].replace("${f}", "x.ipa"))')
+          fi
+          wget -q "$IPA_URL" -O x.ipa
+          unzip -q x.ipa 'Payload/*' -d x
+          find x/Payload -type f -size +200k | while read -r BIN; do
+            file "$BIN" | grep -q Mach-O || continue
+            strings -a "$BIN" | grep -E -- "$PATTERN" | sed "s|^|$(basename "$BIN"): |"
+          done | sort -u | head -n 2000
+        env:
+          IPA_URL: ${{ inputs.decrypted_ipa_url }}
+          PATTERN: ${{ inputs.inspect_x }}
+
   build:
     name: Build Tweak
+    if: inputs.inspect_x == ''
     runs-on: macos-latest
     permissions:
       contents: write
@@ -195,20 +220,6 @@ jobs:
         env:
           IPA_URL: ${{ inputs.decrypted_ipa_url }}
           CACHE_HIT: ${{ steps.ipa_cache.outputs.cache-hit }}
-
-      # Dev aid: find X's class names and feature switches without a device.
-      - name: Inspect X
-        if: inputs.inspect_x != '' && steps.x_version.outcome == 'success'
-        run: |
-          APP=main/tmp/Payload/Twitter.app
-          for BIN in "$APP/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")" "$APP"/Frameworks/*.framework/*; do
-            [ -f "$BIN" ] && file "$BIN" | grep -q Mach-O || continue
-            strings -a "$BIN" | grep -E -- "$PATTERN" | sed "s|^|$(basename "$BIN"): |"
-          done | sort -u | head -n 1500
-          echo "::error::Inspection only; nothing was built."
-          exit 1
-        env:
-          PATTERN: ${{ inputs.inspect_x }}
 
       - name: Prepare Image Pack
         if: inputs.resource_pack_url != '' && (inputs.deploy_format == 'sideloaded' || inputs.deploy_format == 'trollstore')
